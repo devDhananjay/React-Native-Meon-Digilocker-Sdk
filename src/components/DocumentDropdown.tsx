@@ -1,11 +1,20 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  Modal,
+  ScrollView,
+} from 'react-native';
 import { Document } from '../index';
 
 interface DocumentDropdownProps {
   documents: Document[];
   onSelect: (document: Document | null) => void;
   placeholder?: string;
-  className?: string;
   disabled?: boolean;
 }
 
@@ -13,13 +22,11 @@ const DocumentDropdown: React.FC<DocumentDropdownProps> = ({
   documents,
   onSelect,
   placeholder = 'Select a document...',
-  className = '',
   disabled = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDocument, setSelectedDocument] = useState<Document | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const filteredDocuments = useMemo(() => {
     if (!searchTerm.trim()) {
@@ -33,19 +40,6 @@ const DocumentDropdown: React.FC<DocumentDropdownProps> = ({
     );
   }, [documents, searchTerm]);
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
   const handleSelect = (document: Document) => {
     setSelectedDocument(document);
     setSearchTerm(document.description);
@@ -53,8 +47,7 @@ const DocumentDropdown: React.FC<DocumentDropdownProps> = ({
     onSelect(document);
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+  const handleInputChange = (value: string) => {
     setSearchTerm(value);
     setIsOpen(true);
     
@@ -69,72 +62,189 @@ const DocumentDropdown: React.FC<DocumentDropdownProps> = ({
     setIsOpen(true);
   };
 
+  const renderDocumentItem = ({ item }: { item: Document }) => (
+    <TouchableOpacity
+      style={[
+        styles.documentItem,
+        selectedDocument?.doctype === item.doctype && styles.selectedDocumentItem,
+      ]}
+      onPress={() => handleSelect(item)}
+    >
+      <View style={styles.documentContent}>
+        {item.logo && (
+          <Image
+            source={{ uri: item.logo }}
+            style={styles.documentLogo}
+            resizeMode="contain"
+          />
+        )}
+        <View style={styles.documentTextContainer}>
+          <Text style={styles.documentDescription}>{item.description}</Text>
+          <Text style={styles.documentType}>{item.doctype}</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
   return (
-    <div ref={dropdownRef} className={`relative ${className}`}>
-      <div className="relative">
-        <input
-          type="text"
+    <View style={styles.container}>
+      <TouchableOpacity
+        onPress={handleInputFocus}
+        disabled={disabled}
+        style={styles.inputContainer}
+      >
+        <TextInput
+          style={[styles.input, disabled && styles.inputDisabled]}
           value={selectedDocument ? selectedDocument.description : searchTerm}
-          onChange={handleInputChange}
+          onChangeText={handleInputChange}
           onFocus={handleInputFocus}
           placeholder={placeholder}
-          disabled={disabled}
-          className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
+          placeholderTextColor="#9CA3AF"
+          editable={!disabled}
         />
-        <div className="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
-          <svg
-            className={`w-5 h-5 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M19 9l-7 7-7-7"
-            />
-          </svg>
-        </div>
-      </div>
+        <Text style={styles.arrow}>{isOpen ? '▲' : '▼'}</Text>
+      </TouchableOpacity>
 
-      {isOpen && !disabled && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-auto">
-          {filteredDocuments.length === 0 ? (
-            <div className="px-4 py-2 text-gray-500 text-sm">No documents found</div>
-          ) : (
-            filteredDocuments.map((doc, index) => (
-              <div
-                key={`${doc.doctype}-${index}`}
-                onClick={() => handleSelect(doc)}
-                className={`px-4 py-2 cursor-pointer hover:bg-blue-50 transition-colors ${
-                  selectedDocument?.doctype === doc.doctype ? 'bg-blue-100' : ''
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  {doc.logo && (
-                    <img
-                      src={doc.logo}
-                      alt={doc.description}
-                      className="w-8 h-8 object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  )}
-                  <div className="flex-1">
-                    <div className="font-medium text-gray-900">{doc.description}</div>
-                    <div className="text-xs text-gray-500">{doc.doctype}</div>
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-    </div>
+      <Modal
+        visible={isOpen && !disabled}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setIsOpen(false)}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.searchContainer}>
+              <TextInput
+                style={styles.searchInput}
+                value={searchTerm}
+                onChangeText={handleInputChange}
+                placeholder="Search documents..."
+                placeholderTextColor="#9CA3AF"
+                autoFocus={true}
+              />
+            </View>
+            <ScrollView style={styles.listContainer}>
+              {filteredDocuments.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <Text style={styles.emptyText}>No documents found</Text>
+                </View>
+              ) : (
+                filteredDocuments.map((doc, index) => (
+                  <View key={`${doc.doctype}-${index}`}>
+                    {renderDocumentItem({ item: doc })}
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: '#111827',
+    paddingVertical: 4,
+  },
+  inputDisabled: {
+    backgroundColor: '#F3F4F6',
+    color: '#6B7280',
+  },
+  arrow: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    marginLeft: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    width: '90%',
+    maxHeight: '70%',
+    overflow: 'hidden',
+  },
+  searchContainer: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  searchInput: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 16,
+    color: '#111827',
+  },
+  listContainer: {
+    maxHeight: 400,
+  },
+  documentItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  selectedDocumentItem: {
+    backgroundColor: '#DBEAFE',
+  },
+  documentContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  documentLogo: {
+    width: 32,
+    height: 32,
+    marginRight: 12,
+  },
+  documentTextContainer: {
+    flex: 1,
+  },
+  documentDescription: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  documentType: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  emptyContainer: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+});
 
 export default DocumentDropdown;
 

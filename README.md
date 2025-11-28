@@ -1,11 +1,24 @@
 # Meon DigiLocker SDK
 
-An npm package for integrating Meon DigiLocker APIs with dynamic form fields, validation, and searchable document dropdowns.
+An npm package for integrating Meon DigiLocker APIs with React Native. Includes dynamic form fields, validation, searchable document dropdowns, and complete document verification flow.
 
 ## Installation
 
 ```bash
 npm install meon-digilocker-sdk
+```
+
+### Peer Dependencies
+
+This package requires the following peer dependencies:
+
+```bash
+npm install react react-native react-native-webview @react-native-picker/picker
+```
+
+**Note**: For iOS, you may need to run:
+```bash
+cd ios && pod install
 ```
 
 ## Features
@@ -15,14 +28,71 @@ npm install meon-digilocker-sdk
 - ✅ Searchable document dropdown
 - ✅ Comprehensive validation
 - ✅ TypeScript support
-- ✅ React components included
+- ✅ React Native components included
+- ✅ Complete document verification flow with WebView
+- ✅ All API calls handled internally
 - ✅ Dynamic client credentials support
 
 ## Quick Start
 
-### Basic Usage
+### Simple Usage (Recommended)
 
-```javascript
+The easiest way to use this SDK is with the `DigilockerForm` component. All API calls and logic are handled internally:
+
+```tsx
+import React from 'react';
+import { View, StyleSheet } from 'react-native';
+import { DigilockerForm } from 'meon-digilocker-sdk';
+
+function App() {
+  const handleSuccess = (data: any) => {
+    console.log('Document verification successful!', data);
+    // Handle the verified document data here
+    // data contains all the document information like:
+    // - aadhar_no, pan_number, name, dob, etc.
+  };
+
+  const handleError = (error: string) => {
+    console.error('Error:', error);
+    // Handle errors here
+  };
+
+  return (
+    <View style={styles.container}>
+      <DigilockerForm
+        companyName="your-company-name"
+        secretToken="your-secret-token"
+        position={2}
+        onSuccess={handleSuccess}
+        onError={handleError}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
+});
+
+export default App;
+```
+
+**That's it!** The `DigilockerForm` component handles:
+- Loading issuers
+- Loading documents
+- Loading form fields
+- Form submission
+- WebView handling
+- Final data retrieval
+
+### Advanced Usage (SDK Methods)
+
+If you need more control, you can use the SDK methods directly:
+
+```tsx
 import MeonDigilockerSDK from 'meon-digilocker-sdk';
 
 // Initialize SDK with your credentials
@@ -33,13 +103,16 @@ const tokenResponse = await sdk.getAccessToken();
 console.log(tokenResponse.client_token, tokenResponse.state);
 ```
 
-### React Component Usage
+### Using Individual Components
 
-```jsx
+You can also use the individual React Native components:
+
+```tsx
 import React, { useState, useEffect } from 'react';
+import { View, Text } from 'react-native';
 import MeonDigilockerSDK, { DocumentDropdown, DynamicFormFields } from 'meon-digilocker-sdk';
 
-function DigilockerForm() {
+function CustomDigilockerForm() {
   const [sdk] = useState(() => new MeonDigilockerSDK('democapital', 'cy7Kw2rWqdzVo2KPxlU0ymd9uRQKPSsb'));
   const [issuers, setIssuers] = useState([]);
   const [selectedIssuer, setSelectedIssuer] = useState(null);
@@ -83,108 +156,34 @@ function DigilockerForm() {
     }
   }, [selectedDocument, selectedIssuer]);
 
-  const handleSubmit = async () => {
-    try {
-      // Get access token first
-      const tokenResponse = await sdk.getAccessToken();
-      
-      // Prepare document data
-      const digilockerDocument = {
-        select_issuer: selectedIssuer.name,
-        select_docuement: selectedDocument.doctype,
-        orgid: selectedIssuer.orgid,
-        doctype: selectedDocument.doctype,
-        ...fieldValues,
-      };
-
-      // Submit documents
-      const submitResponse = await sdk.submitDocuments({
-        selected_issuer: selectedIssuer.name,
-        get_documents: selectedDocument.doctype,
-        digilocker_documents: [digilockerDocument],
-      });
-
-      // Open webview with the URL
-      window.open(submitResponse.url, '_blank');
-      
-      // After webview success, call sendEntireData
-      // const finalResponse = await sdk.sendEntireData({
-      //   client_token: tokenResponse.client_token,
-      //   state: tokenResponse.state,
-      //   status: true,
-      // });
-    } catch (error) {
-      console.error('Error:', error.message);
-    }
-  };
-
   return (
-    <div className="p-4">
-      <h2>DigiLocker Document Verification</h2>
+    <View>
+      <Text>DigiLocker Document Verification</Text>
       
-      {/* Issuer Selection */}
-      <div className="mb-4">
-        <label>Select Issuer</label>
-        <select
-          value={selectedIssuer?.issuerid || ''}
-          onChange={(e) => {
-            const issuer = issuers.find(i => i.issuerid === e.target.value);
-            setSelectedIssuer(issuer);
-            setSelectedDocument(null);
+      {/* Document Selection */}
+      {selectedIssuer && (
+        <DocumentDropdown
+          documents={documents}
+          onSelect={(doc) => {
+            setSelectedDocument(doc);
             setFields([]);
             setFieldValues({});
           }}
-        >
-          <option value="">--Select Issuer--</option>
-          {issuers.map(issuer => (
-            <option key={issuer.issuerid} value={issuer.issuerid}>
-              {issuer.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Document Selection (Searchable) */}
-      {selectedIssuer && (
-        <div className="mb-4">
-          <label>Select Document</label>
-          <DocumentDropdown
-            documents={documents}
-            onSelect={(doc) => {
-              setSelectedDocument(doc);
-              setFields([]);
-              setFieldValues({});
-            }}
-            placeholder="Search and select a document..."
-          />
-        </div>
+          placeholder="Search and select a document..."
+        />
       )}
 
       {/* Dynamic Form Fields */}
       {selectedDocument && fields.length > 0 && (
-        <div className="mb-4">
-          <DynamicFormFields
-            fields={fields}
-            values={fieldValues}
-            onChange={(values) => setFieldValues(values)}
-          />
-        </div>
+        <DynamicFormFields
+          fields={fields}
+          values={fieldValues}
+          onChange={(values) => setFieldValues(values)}
+        />
       )}
-
-      {/* Submit Button */}
-      {selectedDocument && fields.length > 0 && (
-        <button
-          onClick={handleSubmit}
-          className="px-4 py-2 bg-blue-500 text-white rounded"
-        >
-          Submit
-        </button>
-      )}
-    </div>
+    </View>
   );
 }
-
-export default DigilockerForm;
 ```
 
 ## API Reference
@@ -273,29 +272,40 @@ const response = await sdk.sendEntireData({
 // Returns: { code, data: {...}, msg, status, success }
 ```
 
-## React Components
+## React Native Components
+
+### DigilockerForm
+
+Complete form component that handles the entire document verification flow.
+
+**Props:**
+- `companyName` (string, required): Your company name
+- `secretToken` (string, required): Your secret token
+- `position` (number, optional): Position parameter for issuers (default: 2)
+- `onSuccess` (function, optional): Callback when verification succeeds
+  - Receives: `data` - Object containing verified document data
+- `onError` (function, optional): Callback when an error occurs
+  - Receives: `error` - String error message
 
 ### DocumentDropdown
 
-Searchable dropdown for selecting documents.
+Searchable dropdown for selecting documents (React Native Modal-based).
 
 **Props:**
 - `documents` (Document[]): Array of document objects
 - `onSelect` (function): Callback when document is selected
 - `placeholder` (string): Placeholder text
-- `className` (string): Additional CSS classes
 - `disabled` (boolean): Disable the dropdown
 
 ### DynamicFormFields
 
-Dynamic form fields based on document selection.
+Dynamic form fields based on document selection (React Native TextInput and Picker).
 
 **Props:**
 - `fields` (DocumentField[]): Array of field definitions
 - `values` (Record<string, string>): Current field values
 - `onChange` (function): Callback when values change
-- `className` (string): Additional CSS classes
-- `showLabels` (boolean): Show field labels
+- `showLabels` (boolean): Show field labels (default: true)
 
 ## Validation
 

@@ -4,31 +4,34 @@ import typescript from '@rollup/plugin-typescript';
 import peerDepsExternal from 'rollup-plugin-peer-deps-external';
 
 export default {
-  input: 'src/index.ts',
+  input: 'build/index.js',
   output: [
     {
       file: 'dist/index.js',
       format: 'cjs',
       sourcemap: true,
+      exports: 'named',
     },
     {
       file: 'dist/index.esm.js',
       format: 'esm',
       sourcemap: true,
+      exports: 'named',
     },
   ],
   plugins: [
-    peerDepsExternal(),
     resolve({
-      browser: true,
+      extensions: ['.js', '.jsx'],
+      preferBuiltins: false,
     }),
+    peerDepsExternal(),
     commonjs(),
-    typescript({
-      tsconfig: './tsconfig.json',
-      declaration: true,
-      declarationDir: './dist',
-    }),
   ],
-  external: ['react', 'react-dom'],
+  external: [
+    'react',
+    'react-native',
+    'react-native-webview',
+    '@react-native-picker/picker',
+  ],
 };
 
